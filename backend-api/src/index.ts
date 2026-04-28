@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import helmet from 'helmet';
 import morgan from 'morgan';
+import apiRoutes from './routes';
 
 dotenv.config();
 
@@ -13,6 +14,9 @@ app.use(helmet());
 app.use(cors());
 app.use(morgan('dev'));
 app.use(express.json());
+
+// Routes
+app.use('/api', apiRoutes);
 
 const PORT = process.env.PORT || 5000;
 

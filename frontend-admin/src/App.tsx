@@ -4,8 +4,7 @@ import { ConfigProvider } from 'antd';
 import AdminLayout from './components/layout/AdminLayout';
 import OrderLists from './pages/Orders/OrderLists';
 import Dashboard from './pages/Dashboard/Dashboard';
-
-const ProductsPlaceholder = () => <div>Products đang cập nhật...</div>;
+import ProductList from './pages/Products/ProductList';
 
 const App: React.FC = () => {
   return (
@@ -22,7 +21,7 @@ const App: React.FC = () => {
           <Route path="/" element={<AdminLayout />}>
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
-            <Route path="products" element={<ProductsPlaceholder />} />
+            <Route path="products" element={<ProductList />} />
             <Route path="orders" element={<OrderLists />} />
             <Route path="*" element={<div>Page not found</div>} />
           </Route>

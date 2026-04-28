@@ -40,14 +40,22 @@ const AdminLayout: React.FC = () => {
   ];
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    <Layout style={{ height: '100vh', overflow: 'hidden' }}>
       <Sider 
         trigger={null} 
         collapsible 
         collapsed={collapsed}
         theme="light"
         width={250}
-        style={{ borderRight: '1px solid #f0f0f0' }}
+        style={{ 
+          borderRight: '1px solid #f0f0f0',
+          height: '100vh',
+          position: 'sticky',
+          left: 0,
+          top: 0,
+          bottom: 0,
+          overflow: 'auto'
+        }}
       >
         <div style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 'bold', color: '#1890ff' }}>
           {collapsed ? 'TS' : 'TechStore'}
@@ -60,8 +68,8 @@ const AdminLayout: React.FC = () => {
           style={{ borderRight: 0 }}
         />
       </Sider>
-      <Layout>
-        <Header style={{ padding: '0 24px', background: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f0f0f0' }}>
+      <Layout style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
+        <Header style={{ padding: '0 24px', background: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f0f0f0', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
             <Button
               type="text"
@@ -98,7 +106,12 @@ const AdminLayout: React.FC = () => {
             </Dropdown>
           </div>
         </Header>
-        <Content style={{ margin: '24px', overflow: 'initial' }}>
+        <Content style={{ 
+          margin: 0, 
+          overflowY: 'auto', 
+          background: '#f0f2f5',
+          padding: '24px'
+        }}>
           <Outlet />
         </Content>
       </Layout>

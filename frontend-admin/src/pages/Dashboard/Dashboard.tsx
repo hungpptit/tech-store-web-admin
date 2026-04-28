@@ -9,8 +9,7 @@ import {
   FireOutlined
 } from '@ant-design/icons';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { collection, getDocs, query, orderBy, limit, where } from 'firebase/firestore';
-import { db } from '../../services/firebase/config';
+import axios from 'axios';
 
 const { Title } = Typography;
 
@@ -38,93 +37,19 @@ const Dashboard: React.FC = () => {
     const fetchDashboardData = async () => {
       try {
         setLoading(true);
-
-        // 1. Fetch Orders (For Revenue, New Orders count, Chart, and Recent Orders table)
-        const ordersQuery = query(collection(db, 'orders'), orderBy('orderDate', 'desc'), limit(100));
-        const ordersSnap = await getDocs(ordersQuery);
+        const response = await axios.get('http://localhost:5000/api/dashboard');
+        const data = response.data;
         
-        let revenue = 0;
-        const recent: any[] = [];
-        const revenueByDate: Record<string, number> = {};
-
-        ordersSnap.docs.forEach((doc, index) => {
-          const data = doc.data();
-          const amount = data.summary?.totalAmount || 0;
-          revenue += amount;
-
-          // Format Date
-          let dateStr = '';
-          if (data.orderDate) {
-            const date = data.orderDate.toDate ? data.orderDate.toDate() : new Date(data.orderDate);
-            dateStr = date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
-          }
-
-          // Aggregate revenue for chart
-          if (dateStr) {
-            revenueByDate[dateStr] = (revenueByDate[dateStr] || 0) + amount;
-          }
-
-          // Top 5 recent orders
-          if (index < 5) {
-            recent.push({
-              key: doc.id,
-              orderId: data.orderId || doc.id,
-              date: dateStr,
-              amount: amount,
-              status: data.status || 'Pending'
-            });
-          }
-        });
-
-        // Convert grouped revenue to array for Recharts
-        const chart = Object.keys(revenueByDate).map(date => ({
-          name: date,
-          revenue: revenueByDate[date]
-        })).reverse(); // reverse to show chronological if ordered desc originally
-
-        // 2. Fetch Payments (For Success/Failed stats)
-        const paymentsQuery = query(collection(db, 'lich_su_thanh_toans'), orderBy('createdAt', 'desc'), limit(100));
-        const paymentsSnap = await getDocs(paymentsQuery);
-        
-        let successCount = 0;
-        let failedCount = 0;
-        paymentsSnap.docs.forEach(doc => {
-          const status = doc.data().paymentStatus;
-          if (status === 'Succeeded') successCount++;
-          if (status === 'Failed' || status === 'Canceled') failedCount++;
-        });
-
-        // 3. Fetch Low Stock Products
-        const lowStockQuery = query(collection(db, 'products'), orderBy('stockQuantity', 'asc'), limit(5));
-        const lowStockSnap = await getDocs(lowStockQuery);
-        const lowStock = lowStockSnap.docs.map(doc => ({
-          key: doc.id,
-          name: doc.data().productName,
-          stock: doc.data().stockQuantity,
-          price: doc.data().basePrice
-        }));
-
-        // 4. Fetch Top Products (Best Sellers)
-        const topProdQuery = query(collection(db, 'products'), where('isBestSeller', '==', true), limit(5));
-        const topProdSnap = await getDocs(topProdQuery);
-        const topProd = topProdSnap.docs.map(doc => ({
-          key: doc.id,
-          name: doc.data().productName,
-          price: doc.data().basePrice,
-          rating: doc.data().rating || 0
-        }));
-
-        // Update states
         setStats({
-          totalRevenue: revenue,
-          newOrders: ordersSnap.size,
-          paymentSuccess: successCount,
-          paymentFailed: failedCount
+          totalRevenue: data.totalRevenue,
+          newOrders: data.newOrders,
+          paymentSuccess: data.paymentSuccess,
+          paymentFailed: data.paymentFailed
         });
-        setChartData(chart);
-        setRecentOrders(recent);
-        setLowStockProducts(lowStock);
-        setTopProducts(topProd);
+        setChartData(data.chartData);
+        setRecentOrders(data.recentOrders);
+        setLowStockProducts(data.lowStockProducts);
+        setTopProducts(data.topProducts);
 
       } catch (error) {
         console.error("Error fetching dashboard data:", error);
