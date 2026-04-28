@@ -1,0 +1,109 @@
+import React, { useState } from 'react';
+import { Layout, Menu, Input, Badge, Avatar, Select, Dropdown, Space, Button } from 'antd';
+import {
+  DashboardOutlined,
+  AppstoreOutlined,
+  InboxOutlined,
+  UnorderedListOutlined,
+  StockOutlined,
+  TeamOutlined,
+  TableOutlined,
+  SettingOutlined,
+  LogoutOutlined,
+  BellOutlined,
+  SearchOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined
+} from '@ant-design/icons';
+import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+
+const { Header, Sider, Content } = Layout;
+
+const AdminLayout: React.FC = () => {
+  const [collapsed, setCollapsed] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const menuItems = [
+    { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
+    { key: '/products', icon: <AppstoreOutlined />, label: 'Products' },
+    { key: '/inbox', icon: <InboxOutlined />, label: 'Inbox' },
+    { key: '/orders', icon: <UnorderedListOutlined />, label: 'Order Lists' },
+    { key: '/stock', icon: <StockOutlined />, label: 'Product Stock' },
+    { type: 'divider' as const },
+    { type: 'group' as const, label: 'PAGES' },
+    { key: '/team', icon: <TeamOutlined />, label: 'Team' },
+    { key: '/table', icon: <TableOutlined />, label: 'Table' },
+    { type: 'divider' as const },
+    { key: '/settings', icon: <SettingOutlined />, label: 'Settings' },
+    { key: '/logout', icon: <LogoutOutlined />, label: 'Logout' },
+  ];
+
+  return (
+    <Layout style={{ minHeight: '100vh' }}>
+      <Sider 
+        trigger={null} 
+        collapsible 
+        collapsed={collapsed}
+        theme="light"
+        width={250}
+        style={{ borderRight: '1px solid #f0f0f0' }}
+      >
+        <div style={{ height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, fontWeight: 'bold', color: '#1890ff' }}>
+          {collapsed ? 'TS' : 'TechStore'}
+        </div>
+        <Menu
+          mode="inline"
+          selectedKeys={[location.pathname]}
+          onClick={({ key }) => navigate(key)}
+          items={menuItems}
+          style={{ borderRight: 0 }}
+        />
+      </Sider>
+      <Layout>
+        <Header style={{ padding: '0 24px', background: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #f0f0f0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', flex: 1 }}>
+            <Button
+              type="text"
+              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => setCollapsed(!collapsed)}
+              style={{ fontSize: '16px', width: 64, height: 64, marginLeft: -24 }}
+            />
+            <Input 
+              prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />} 
+              placeholder="Search" 
+              style={{ width: 300, borderRadius: 20, background: '#f5f5f5', border: 'none' }}
+            />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+            <Badge count={6} size="small">
+              <BellOutlined style={{ fontSize: 20, cursor: 'pointer', color: '#1890ff' }} />
+            </Badge>
+            <Select defaultValue="en" bordered={false} style={{ width: 100 }}>
+              <Select.Option value="en">
+                 🇬🇧 English
+              </Select.Option>
+              <Select.Option value="vi">
+                 🇻🇳 Tiếng Việt
+              </Select.Option>
+            </Select>
+            <Dropdown menu={{ items: [{ key: 'profile', label: 'Profile' }, { key: 'logout', label: 'Logout' }] }} placement="bottomRight">
+              <Space style={{ cursor: 'pointer' }}>
+                <Avatar src="https://api.dicebear.com/7.x/miniavs/svg?seed=8" />
+                <div style={{ display: 'flex', flexDirection: 'column', lineHeight: '1.2' }}>
+                  <span style={{ fontWeight: 600, fontSize: 13 }}>Han Dao</span>
+                  <span style={{ fontSize: 11, color: '#8c8c8c' }}>Admin</span>
+                </div>
+              </Space>
+            </Dropdown>
+          </div>
+        </Header>
+        <Content style={{ margin: '24px', overflow: 'initial' }}>
+          <Outlet />
+        </Content>
+      </Layout>
+    </Layout>
+  );
+};
+
+export default AdminLayout;
