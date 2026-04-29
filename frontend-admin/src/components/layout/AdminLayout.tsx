@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Layout, Menu, Input, Badge, Avatar, Select, Dropdown, Space, Button } from 'antd';
+import React, { useState, useEffect } from 'react';
+import { Layout, Menu, Input, Badge, Avatar, Select, Dropdown, Space, Button, message } from 'antd';
 import {
   DashboardOutlined,
   AppstoreOutlined,
@@ -16,6 +16,8 @@ import {
   MenuUnfoldOutlined
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { authService } from '../../services/authService';
+import { auth } from '../../services/firebase/config';
 
 const { Header, Sider, Content } = Layout;
 
@@ -23,6 +25,24 @@ const AdminLayout: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const [user, setUser] = useState(auth.currentUser);
+
+  useEffect(() => {
+    const unsubscribe = authService.onAuthStateChange((u) => {
+      setUser(u);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+      message.success('Đã đăng xuất thành công');
+      navigate('/login');
+    } catch (error) {
+      message.error('Lỗi khi đăng xuất');
+    }
+  };
 
   const menuItems = [
     { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
@@ -36,7 +56,12 @@ const AdminLayout: React.FC = () => {
     { key: '/table', icon: <TableOutlined />, label: 'Table' },
     { type: 'divider' as const },
     { key: '/settings', icon: <SettingOutlined />, label: 'Settings' },
-    { key: '/logout', icon: <LogoutOutlined />, label: 'Logout' },
+    { 
+      key: 'logout-menu', 
+      icon: <LogoutOutlined />, 
+      label: 'Logout',
+      onClick: handleLogout
+    },
   ];
 
   return (
@@ -63,7 +88,11 @@ const AdminLayout: React.FC = () => {
         <Menu
           mode="inline"
           selectedKeys={[location.pathname]}
-          onClick={({ key }) => navigate(key)}
+          onClick={({ key }) => {
+            if (key !== 'logout-menu') {
+              navigate(key);
+            }
+          }}
           items={menuItems}
           style={{ borderRight: 0 }}
         />
@@ -95,11 +124,19 @@ const AdminLayout: React.FC = () => {
                  🇻🇳 Tiếng Việt
               </Select.Option>
             </Select>
-            <Dropdown menu={{ items: [{ key: 'profile', label: 'Profile' }, { key: 'logout', label: 'Logout' }] }} placement="bottomRight">
+            <Dropdown 
+              menu={{ 
+                items: [
+                  { key: 'profile', label: 'Profile' }, 
+                  { key: 'logout', label: 'Logout', onClick: handleLogout }
+                ] 
+              }} 
+              placement="bottomRight"
+            >
               <Space style={{ cursor: 'pointer' }}>
-                <Avatar src="https://api.dicebear.com/7.x/miniavs/svg?seed=8" />
+                <Avatar src={user?.photoURL || `https://api.dicebear.com/7.x/miniavs/svg?seed=${user?.uid || '8'}`} />
                 <div style={{ display: 'flex', flexDirection: 'column', lineHeight: '1.2' }}>
-                  <span style={{ fontWeight: 600, fontSize: 13 }}>Han Dao</span>
+                  <span style={{ fontWeight: 600, fontSize: 13 }}>{user?.displayName || user?.email?.split('@')[0] || 'Admin'}</span>
                   <span style={{ fontSize: 11, color: '#8c8c8c' }}>Admin</span>
                 </div>
               </Space>

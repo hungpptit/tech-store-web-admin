@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Layout, 
   Menu, 
@@ -9,7 +9,8 @@ import {
   Typography, 
   Space, 
   Tooltip,
-  Avatar
+  Avatar,
+  Badge
 } from 'antd';
 import { 
   PlusOutlined, 
@@ -32,6 +33,8 @@ import {
   PaperClipOutlined,
   PictureOutlined
 } from '@ant-design/icons';
+import { chatService, ChatRoom, ChatMessage } from '../../services/chatService';
+import dayjs from 'dayjs';
 
 const { Sider, Content } = Layout;
 const { Text, Title } = Typography;
@@ -83,42 +86,66 @@ const initialEmails: EmailItem[] = [
 ];
 
 const InboxPage: React.FC = () => {
-  const [emails, setEmails] = useState(initialEmails);
+  const [rooms, setRooms] = useState<ChatRoom[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [selectedFolder, setSelectedFolder] = useState('inbox');
-  const [selectedEmailId, setSelectedEmailId] = useState<string | null>(null);
+  const [inputText, setInputText] = useState('');
+  const [isSending, setIsSending] = useState(false);
 
-  const toggleStar = (id: string) => {
-    setEmails(emails.map(email => 
-      email.id === id ? { ...email, isStarred: !email.isStarred } : email
-    ));
-  };
+  // Lắng nghe danh sách phòng chat
+  useEffect(() => {
+    const unsubscribe = chatService.getRooms((data) => {
+      setRooms(data);
+    });
+    return () => unsubscribe();
+  }, []);
 
-  const folderItems = [
-    { key: 'inbox', icon: <InboxOutlined />, label: 'Inbox', count: 1253 },
-    { key: 'starred', icon: <StarOutlined />, label: 'Starred', count: 245 },
-    { key: 'sent', icon: <SendOutlined />, label: 'Sent', count: 24532 },
-    { key: 'draft', icon: <FileOutlined />, label: 'Draft', count: 9 },
-    { key: 'spam', icon: <WarningOutlined />, label: 'Spam', count: 14 },
-    { key: 'important', icon: <MailOutlined />, label: 'Important', count: 18 },
-    { key: 'bin', icon: <DeleteOutlined />, label: 'Bin', count: 9 },
-  ];
+  // Lắng nghe tin nhắn khi chọn phòng
+  useEffect(() => {
+    if (selectedRoomId) {
+      const unsubscribe = chatService.getMessages(selectedRoomId, (data) => {
+        setMessages(data);
+      });
+      chatService.markAsRead(selectedRoomId);
+      return () => unsubscribe();
+    } else {
+      setMessages([]);
+    }
+  }, [selectedRoomId]);
 
-  const getFilteredEmails = () => {
-    switch (selectedFolder) {
-      case 'starred':
-        return emails.filter(email => email.isStarred);
-      case 'sent':
-      case 'draft':
-      case 'spam':
-      case 'bin':
-        return emails.slice(0, 3);
-      default:
-        return emails;
+  const handleSendMessage = async () => {
+    if (!inputText.trim() || !selectedRoomId || isSending) return;
+
+    try {
+      setIsSending(true);
+      const text = inputText;
+      setInputText(''); // Clear input ngay lập tức để UX mượt
+      await chatService.sendMessage(selectedRoomId, text);
+    } catch (error) {
+      console.error("Failed to send message:", error);
+    } finally {
+      setIsSending(false);
     }
   };
 
-  const filteredEmails = getFilteredEmails();
-  const selectedEmail = emails.find(e => e.id === selectedEmailId);
+  const folderItems = [
+    { key: 'inbox', icon: <InboxOutlined />, label: 'Inbox', count: rooms.reduce((acc, r) => acc + r.adminUnreadCount, 0) },
+    { key: 'starred', icon: <StarOutlined />, label: 'Starred', count: 0 },
+    { key: 'sent', icon: <SendOutlined />, label: 'Sent', count: 0 },
+    { key: 'draft', icon: <FileOutlined />, label: 'Draft', count: 0 },
+    { key: 'spam', icon: <WarningOutlined />, label: 'Spam', count: 0 },
+    { key: 'important', icon: <MailOutlined />, label: 'Important', count: 0 },
+    { key: 'bin', icon: <DeleteOutlined />, label: 'Bin', count: 0 },
+  ];
+
+  const selectedRoom = rooms.find(r => r.userId === selectedRoomId);
+
+  const formatTime = (timestamp: any) => {
+    if (!timestamp) return '';
+    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+    return dayjs(date).format('h:mm A');
+  };
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -161,13 +188,13 @@ const InboxPage: React.FC = () => {
         </Sider>
 
         <Content style={{ background: '#fff', borderRadius: 12, display: 'flex', flexDirection: 'column', border: '1px solid #f0f0f0', overflow: 'hidden' }}>
-          {!selectedEmailId ? (
+          {!selectedRoomId ? (
             <>
               {/* Action Bar */}
               <div style={{ padding: '16px 24px', borderBottom: '1px solid #f0f0f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                 <Input 
                   prefix={<SearchOutlined style={{ color: '#8c8c8c' }} />} 
-                  placeholder="Search mail" 
+                  placeholder="Search messages" 
                   style={{ width: 300, background: '#f5f6f8', border: 'none', borderRadius: 8 }}
                 />
                 <Space size={16}>
@@ -186,43 +213,36 @@ const InboxPage: React.FC = () => {
               {/* Email List */}
               <div style={{ flex: 1, overflowY: 'auto' }}>
                 <List
-                  dataSource={filteredEmails}
+                  dataSource={rooms}
                   renderItem={(item) => (
                     <List.Item 
                       style={{ 
                         padding: '12px 24px', 
                         cursor: 'pointer',
-                        background: item.isRead ? '#fff' : '#f9fafb',
+                        background: item.adminUnreadCount > 0 ? '#f9fafb' : '#fff',
                         borderBottom: '1px solid #f0f0f0'
                       }}
                       className="email-item-hover"
-                      onClick={() => setSelectedEmailId(item.id)}
+                      onClick={() => setSelectedRoomId(item.userId)}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
                         <div onClick={(e) => e.stopPropagation()}>
                           <Checkbox style={{ marginRight: 16 }} />
                         </div>
-                        <div 
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleStar(item.id);
-                          }} 
-                          style={{ marginRight: 16, cursor: 'pointer' }}
-                        >
-                          {item.isStarred ? 
-                            <StarFilled style={{ color: '#faad14', fontSize: 18 }} /> : 
-                            <StarOutlined style={{ color: '#d9d9d9', fontSize: 18 }} />
-                          }
+                        <div style={{ marginRight: 16, cursor: 'pointer' }}>
+                          <StarOutlined style={{ color: '#d9d9d9', fontSize: 18 }} />
                         </div>
-                        <div style={{ width: 140, marginRight: 24 }}>
-                          <Text style={{ fontWeight: item.isRead ? 400 : 700, fontSize: 14 }}>{item.sender}</Text>
+                        <div style={{ width: 140, marginRight: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <Badge dot={item.adminUnreadCount > 0}>
+                            <Avatar src={`https://api.dicebear.com/7.x/miniavs/svg?seed=${item.userId}`} />
+                          </Badge>
+                          <Text style={{ fontWeight: item.adminUnreadCount > 0 ? 700 : 400, fontSize: 14 }}>{item.userName}</Text>
                         </div>
                         <div style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          <Text style={{ fontWeight: item.isRead ? 400 : 600, fontSize: 14 }}>{item.subject} - </Text>
-                          <Text type="secondary" style={{ fontSize: 14 }}>{item.preview}</Text>
+                          <Text style={{ fontWeight: item.adminUnreadCount > 0 ? 600 : 400, fontSize: 14 }}>{item.lastMessage}</Text>
                         </div>
                         <div style={{ width: 80, textAlign: 'right' }}>
-                          <Text type="secondary" style={{ fontSize: 12 }}>{item.time}</Text>
+                          <Text type="secondary" style={{ fontSize: 12 }}>{formatTime(item.updatedAt)}</Text>
                         </div>
                       </div>
                     </List.Item>
@@ -247,16 +267,16 @@ const InboxPage: React.FC = () => {
                   <Button 
                     type="text" 
                     icon={<LeftOutlined style={{ fontSize: 14 }} />} 
-                    onClick={() => setSelectedEmailId(null)} 
+                    onClick={() => setSelectedRoomId(null)} 
                     style={{ background: '#f5f6f8', borderRadius: 8, width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                   />
-                  <Text style={{ fontWeight: 700, fontSize: 18 }}>{selectedEmail?.sender}</Text>
+                  <Text style={{ fontWeight: 700, fontSize: 18 }}>{selectedRoom?.userName}</Text>
                 </div>
                 <Space size={12}>
                   <Button type="text" icon={<PrinterOutlined style={{ fontSize: 18 }} />} style={{ background: '#f5f6f8', borderRadius: 8 }} />
                   <Button 
                     type="text" 
-                    icon={selectedEmail?.isStarred ? <StarFilled style={{ color: '#faad14', fontSize: 18 }} /> : <StarOutlined style={{ fontSize: 18 }} />} 
+                    icon={<StarOutlined style={{ fontSize: 18 }} />} 
                     style={{ background: '#f5f6f8', borderRadius: 8 }} 
                   />
                   <Button type="text" icon={<DeleteOutlined style={{ fontSize: 18 }} />} style={{ background: '#f5f6f8', borderRadius: 8 }} />
@@ -265,40 +285,42 @@ const InboxPage: React.FC = () => {
 
               {/* Message Content Area */}
               <div style={{ flex: 1, overflowY: 'auto', padding: '24px', background: '#fff' }}>
-                <div style={{ maxWidth: '850px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 32 }}>
-                  {selectedEmail?.messages?.map((msg) => (
-                    <div 
-                      key={msg.id} 
-                      style={{ 
-                        display: 'flex', 
-                        flexDirection: msg.isSender ? 'row-reverse' : 'row', 
-                        alignItems: 'flex-start',
-                        gap: 12
-                      }}
-                    >
-                      {!msg.isSender && <Avatar size={40} style={{ background: '#d9d9d9', flexShrink: 0 }} src={`https://api.dicebear.com/7.x/miniavs/svg?seed=${msg.id}`} />}
+                <div style={{ maxWidth: '850px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {messages.map((msg) => {
+                    const isSender = msg.senderId === 'admin';
+                    return (
                       <div 
+                        key={msg.id} 
                         style={{ 
-                          maxWidth: '70%', 
-                          background: msg.isSender ? '#4a85f6' : '#f1f2f4', 
-                          color: msg.isSender ? '#fff' : '#202224',
-                          padding: '16px 24px',
-                          borderRadius: 16,
-                          position: 'relative',
-                          borderTopLeftRadius: !msg.isSender ? 0 : 16,
-                          borderTopRightRadius: msg.isSender ? 0 : 16,
+                          display: 'flex', 
+                          flexDirection: isSender ? 'row-reverse' : 'row', 
+                          alignItems: 'flex-start',
+                          gap: 12
                         }}
                       >
-                        <Text style={{ color: 'inherit', fontSize: 14, lineHeight: '1.6', display: 'block' }}>
-                          {msg.text}
-                        </Text>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                          <Text style={{ color: 'inherit', fontSize: 11, opacity: 0.7 }}>{msg.time}</Text>
-                          <MoreOutlined style={{ cursor: 'pointer', opacity: 0.7 }} />
+                        {!isSender && <Avatar size={40} style={{ background: '#d9d9d9', flexShrink: 0 }} src={`https://api.dicebear.com/7.x/miniavs/svg?seed=${selectedRoomId}`} />}
+                        <div 
+                          style={{ 
+                            maxWidth: '70%', 
+                            background: isSender ? '#4a85f6' : '#f1f2f4', 
+                            color: isSender ? '#fff' : '#202224',
+                            padding: '12px 16px',
+                            borderRadius: 16,
+                            position: 'relative',
+                            borderTopLeftRadius: !isSender ? 0 : 16,
+                            borderTopRightRadius: isSender ? 0 : 16,
+                          }}
+                        >
+                          <Text style={{ color: 'inherit', fontSize: 14, lineHeight: '1.4', display: 'block' }}>
+                            {msg.content}
+                          </Text>
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                            <Text style={{ color: 'inherit', fontSize: 10, opacity: 0.7 }}>{formatTime(msg.createdAt)}</Text>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -307,9 +329,12 @@ const InboxPage: React.FC = () => {
                 <div style={{ background: '#f1f2f4', borderRadius: 12, display: 'flex', alignItems: 'center', padding: '8px 16px', gap: 12 }}>
                   <AudioOutlined style={{ fontSize: 20, color: '#8c8c8c', cursor: 'pointer' }} />
                   <Input 
-                    placeholder="Write massage" 
+                    placeholder="Write message" 
                     bordered={false} 
                     style={{ flex: 1, background: 'transparent' }}
+                    value={inputText}
+                    onChange={(e) => setInputText(e.target.value)}
+                    onPressEnter={handleSendMessage}
                   />
                   <Space size={16}>
                     <PaperClipOutlined style={{ fontSize: 20, color: '#8c8c8c', cursor: 'pointer' }} />
@@ -317,6 +342,8 @@ const InboxPage: React.FC = () => {
                     <Button 
                       type="primary" 
                       icon={<SendOutlined />} 
+                      loading={isSending}
+                      onClick={handleSendMessage}
                       style={{ borderRadius: 8, height: 40, width: 90, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}
                     >
                       Send

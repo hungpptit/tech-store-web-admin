@@ -1,0 +1,118 @@
+import { 
+  collection, 
+  query, 
+  orderBy, 
+  onSnapshot, 
+  addDoc, 
+  updateDoc, 
+  doc, 
+  serverTimestamp,
+  increment
+} from "firebase/firestore";
+import { db } from "./firebase/config";
+import axios from "axios";
+
+const BACKEND_URL = "https://unsentiently-fattenable-daria.ngrok-free.dev"; // URL ngrok NestJS của bạn
+
+export interface ChatRoom {
+  userId: string;
+  userName: string;
+  lastMessage: string;
+  updatedAt: any;
+  userUnreadCount: number;
+  adminUnreadCount: number;
+}
+
+export interface ChatMessage {
+  id?: string;
+  senderId: string;
+  receiverId: string;
+  content: string;
+  type: "text" | "image" | "invoice";
+  fileUrl?: string;
+  createdAt: any;
+}
+
+export const chatService = {
+  // Lắng nghe danh sách phòng chat
+  getRooms: (callback: (rooms: ChatRoom[]) => void) => {
+    const q = query(collection(db, "rooms"), orderBy("updatedAt", "desc"));
+    return onSnapshot(q, (snapshot) => {
+      const rooms = snapshot.docs.map((doc) => ({
+        userId: doc.id,
+        ...doc.data(),
+      })) as ChatRoom[];
+      callback(rooms);
+    });
+  },
+
+  // Lắng nghe tin nhắn trong một phòng cụ thể
+  getMessages: (userId: string, callback: (messages: ChatMessage[]) => void) => {
+    const q = query(
+      collection(db, "rooms", userId, "messages"),
+      orderBy("createdAt", "asc")
+    );
+    return onSnapshot(q, (snapshot) => {
+      const messages = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      })) as ChatMessage[];
+      callback(messages);
+    });
+  },
+
+  // Gửi tin nhắn từ Admin đến User
+  sendMessage: async (userId: string, content: string, type: "text" | "image" | "invoice" = "text") => {
+    try {
+      const messageData: Omit<ChatMessage, "id"> = {
+        senderId: "admin", // Hoặc UID của admin nếu có auth
+        receiverId: userId,
+        content,
+        type,
+        createdAt: serverTimestamp(),
+      };
+
+      // 1. Thêm tin nhắn vào Firestore
+      await addDoc(collection(db, "rooms", userId, "messages"), messageData);
+
+      // 2. Cập nhật metadata của phòng chat
+      await updateDoc(doc(db, "rooms", userId), {
+        lastMessage: content,
+        updatedAt: serverTimestamp(),
+        userUnreadCount: increment(1), // Tăng số tin nhắn user chưa đọc để app mobile hiện badge
+      });
+
+      // 3. Gọi Backend NestJS để gửi thông báo FCM (Push Notification)
+      // Bước này quan trọng để "đánh thức" điện thoại user khi họ tắt app
+      try {
+        await axios.post(`${BACKEND_URL}/notifications/send-chat-notification`, {
+          userId,
+          title: "Admin đã trả lời",
+          body: content,
+          data: {
+            type: "chat",
+            senderId: "admin"
+          }
+        });
+      } catch (error) {
+        console.error("Lỗi khi gọi API NestJS để gửi thông báo:", error);
+        // Không chặn luồng gửi tin nhắn nếu chỉ lỗi notification
+      }
+
+    } catch (error) {
+      console.error("Lỗi khi gửi tin nhắn:", error);
+      throw error;
+    }
+  },
+
+  // Đánh dấu đã đọc (khi admin mở phòng chat)
+  markAsRead: async (userId: string) => {
+    try {
+      await updateDoc(doc(db, "rooms", userId), {
+        adminUnreadCount: 0,
+      });
+    } catch (error) {
+      console.error("Lỗi khi cập nhật trạng thái đã đọc:", error);
+    }
+  }
+};
