@@ -1,15 +1,13 @@
+import axios from "axios";
 import { 
   collection, 
   query, 
   onSnapshot, 
-  doc, 
-  updateDoc, 
-  increment,
-  addDoc,
-  serverTimestamp,
   orderBy
 } from "firebase/firestore";
 import { db } from "./firebase/config";
+
+const API_BASE_URL = 'http://localhost:5000/api';
 
 export interface StockProduct {
   id: string;
@@ -40,7 +38,7 @@ export interface StockHistory {
 }
 
 export const stockService = {
-  // Lắng nghe danh sách tồn kho thời gian thực
+  // Lắng nghe danh sách tồn kho thời gian thực (Giữ nguyên Firestore để có tính năng Real-time)
   getProductsStock: (callback: (products: StockProduct[]) => void) => {
     const q = query(collection(db, "products"), orderBy("productName", "asc"));
     return onSnapshot(q, (snapshot) => {
@@ -52,59 +50,40 @@ export const stockService = {
     });
   },
 
-  // Cập nhật nhanh số lượng tồn kho
+  // Cập nhật nhanh số lượng tồn kho (Chuyển sang Backend)
   updateStockQuantity: async (productId: string, change: number, currentQuantity: number, note?: string) => {
     try {
-      const productRef = doc(db, "products", productId);
-      
-      // 1. Cập nhật số lượng
-      await updateDoc(productRef, {
-        stockQuantity: increment(change),
-        updatedAt: serverTimestamp()
-      });
-
-      // 2. Lưu lịch sử kho
-      await addDoc(collection(db, "stock_history"), {
-        productId,
-        type: change > 0 ? 'import' : 'export',
-        quantityChange: change,
-        previousQuantity: currentQuantity,
-        newQuantity: currentQuantity + change,
-        note: note || (change > 0 ? 'Nhập kho nhanh' : 'Xuất kho nhanh'),
-        createdAt: serverTimestamp()
+      await axios.put(`${API_BASE_URL}/products/${productId}/stock`, {
+        change,
+        note
       });
     } catch (error) {
-      console.error("Lỗi khi cập nhật kho:", error);
+      console.error("Lỗi khi cập nhật kho qua Backend:", error);
       throw error;
     }
   },
 
-  // Cập nhật chi tiết thông tin kho
+  // Cập nhật chi tiết thông tin kho (Chuyển sang Backend)
   updateProductStockDetails: async (productId: string, data: Partial<StockProduct>) => {
     try {
-      const productRef = doc(db, "products", productId);
-      await updateDoc(productRef, {
-        ...data,
-        updatedAt: serverTimestamp()
-      });
+      await axios.put(`${API_BASE_URL}/products/${productId}/stock`, data);
     } catch (error) {
-      console.error("Lỗi khi cập nhật chi tiết kho:", error);
+      console.error("Lỗi khi cập nhật chi tiết kho qua Backend:", error);
       throw error;
     }
   },
 
-  // Lấy lịch sử kho của một sản phẩm
+  // Lấy lịch sử kho (Lấy qua Firestore để giữ tính năng Real-time)
   getStockHistory: (productId: string, callback: (history: StockHistory[]) => void) => {
     const q = query(
       collection(db, "stock_history"), 
-      // Chỗ này có thể cần where("productId", "==", productId) nhưng cần index
       orderBy("createdAt", "desc")
     );
     
     return onSnapshot(q, (snapshot) => {
       const history = snapshot.docs
         .map(doc => ({ id: doc.id, ...doc.data() } as StockHistory))
-        .filter(h => h.productId === productId); // Filter client side nếu chưa có index
+        .filter(h => h.productId === productId);
       callback(history);
     });
   }
