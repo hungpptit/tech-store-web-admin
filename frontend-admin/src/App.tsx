@@ -8,7 +8,6 @@ import ProductList from './pages/Products/ProductList';
 import InboxPage from './pages/Inbox/InboxPage';
 import LoginPage from './pages/Login/LoginPage';
 import { authService } from './services/authService';
-import { User } from 'firebase/auth';
 
 const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [loading, setLoading] = useState(true);

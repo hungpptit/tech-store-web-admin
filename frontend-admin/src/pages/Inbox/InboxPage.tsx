@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Layout, 
   Menu, 
@@ -27,8 +27,7 @@ import {
   LeftOutlined,
   RightOutlined,
   MailOutlined,
-  PrinterOutlined,
-  MoreOutlined,
+  TagOutlined,
   AudioOutlined,
   PaperClipOutlined,
   PictureOutlined
@@ -39,51 +38,7 @@ import dayjs from 'dayjs';
 const { Sider, Content } = Layout;
 const { Text, Title } = Typography;
 
-interface Message {
-  id: string;
-  text: string;
-  time: string;
-  isSender: boolean;
-}
 
-interface EmailItem {
-  id: string;
-  sender: string;
-  subject: string;
-  preview: string;
-  time: string;
-  isStarred: boolean;
-  isRead: boolean;
-  messages?: Message[];
-}
-
-const initialEmails: EmailItem[] = [
-  { 
-    id: '1', 
-    sender: 'Han Dao', 
-    subject: 'Application Status', 
-    preview: 'Our Bachelor of Commerce program is ACBSP-accredited.', 
-    time: '8:38 AM', 
-    isStarred: false, 
-    isRead: true,
-    messages: [
-      { id: 'm1', text: 'It is a long established fact that a reader will be distracted by the readable content of a page when looking at its layout. The point of using Lorem Ipsum is that it has a more-or-less normal distribution of letters.', time: '6:30 pm', isSender: false },
-      { id: 'm2', text: 'There are many variations of passages of Lorem Ipsum available, but the majority have suffered alteration in some form, by injected humour.', time: '6:34 pm', isSender: true },
-      { id: 'm3', text: 'The point of using Lorem Ipsum is that it has a more-or-less normal distribution of letters, as opposed to using \'Content here, content here\', making it look like readable English. Many desktop publishing packages and web page editors now use Lorem Ipsum as their default. Contrary to popular belief, Lorem Ipsum is not simply random text is the model text for your company.', time: '6:38 pm', isSender: false },
-    ]
-  },
-  { id: '2', sender: 'Xuan Dao', subject: 'Marketing Proposal', preview: 'Get Best Advertiser In Your Side Pocket', time: '8:13 AM', isStarred: false, isRead: false },
-  { id: '3', sender: 'Do Khoa', subject: 'Vacation Inquiry', preview: 'Vacation Home Rental Success', time: '7:52 AM', isStarred: false, isRead: true },
-  { id: '4', sender: 'To Han', subject: 'Free Classifieds', preview: 'Free Classifieds Using Them To Promote Your Stuff Online', time: '7:52 AM', isStarred: true, isRead: true },
-  { id: '5', sender: 'Hong Nhun', subject: 'Brand Potential', preview: 'Enhance Your Brand Potential With Giant Advertising Blimps', time: '4:13 PM', isStarred: false, isRead: false },
-  { id: '6', sender: 'Kim Yen', subject: 'Optimism', preview: 'Always Look On The Bright Side Of Life', time: '3:52 PM', isStarred: false, isRead: true },
-  { id: '7', sender: 'Kim Thoa', subject: 'Curling Irons', preview: 'Curling Irons Are As Individual As The Women Who Use Them', time: '2:30 PM', isStarred: true, isRead: true },
-  { id: '8', sender: 'Kim Xuan', subject: 'Program Details', preview: 'Our Bachelor of Commerce program is ACBSP-accredited.', time: '8:38 AM', isStarred: false, isRead: true },
-  { id: '9', sender: 'Xuan Mai', subject: 'Advertising', preview: 'Get Best Advertiser In Your Side Pocket', time: '8:13 AM', isStarred: false, isRead: true },
-  { id: '10', sender: 'Le Thu', subject: 'Classifieds Promo', preview: 'Free Classifieds Using Them To Promote Your Stuff Online', time: '7:52 AM', isStarred: true, isRead: false },
-  { id: '11', sender: 'My Phung', subject: 'Advertising Blimps', preview: 'Enhance Your Brand Potential With Giant Advertising Blimps', time: '4:13 PM', isStarred: false, isRead: true },
-  { id: '12', sender: 'Mai Van Manh', subject: 'Rental Success', preview: 'Vacation Home Rental Success', time: '7:52 AM', isStarred: false, isRead: true },
-];
 
 const InboxPage: React.FC = () => {
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
@@ -131,12 +86,12 @@ const InboxPage: React.FC = () => {
 
   const folderItems = [
     { key: 'inbox', icon: <InboxOutlined />, label: 'Inbox', count: rooms.reduce((acc, r) => acc + r.adminUnreadCount, 0) },
-    { key: 'starred', icon: <StarOutlined />, label: 'Starred', count: 0 },
+    { key: 'starred', icon: <StarOutlined />, label: 'Starred', count: rooms.filter(r => r.isStarredByAdmin).length },
     { key: 'sent', icon: <SendOutlined />, label: 'Sent', count: 0 },
     { key: 'draft', icon: <FileOutlined />, label: 'Draft', count: 0 },
-    { key: 'spam', icon: <WarningOutlined />, label: 'Spam', count: 0 },
-    { key: 'important', icon: <MailOutlined />, label: 'Important', count: 0 },
-    { key: 'bin', icon: <DeleteOutlined />, label: 'Bin', count: 0 },
+    { key: 'spam', icon: <WarningOutlined />, label: 'Spam', count: rooms.filter(r => r.isSpamByAdmin).length },
+    { key: 'important', icon: <MailOutlined />, label: 'Important', count: rooms.filter(r => r.isImportByAdmin).length },
+    { key: 'bin', icon: <DeleteOutlined />, label: 'Bin', count: rooms.filter(r => r.isDeletedByAdmin).length },
   ];
 
   const selectedRoom = rooms.find(r => r.userId === selectedRoomId);
@@ -146,6 +101,15 @@ const InboxPage: React.FC = () => {
     const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
     return dayjs(date).format('h:mm A');
   };
+
+  const filteredRooms = rooms.filter(room => {
+    if (selectedFolder === 'inbox') return !room.isSpamByAdmin && !room.isDeletedByAdmin;
+    if (selectedFolder === 'starred') return !!room.isStarredByAdmin && !room.isDeletedByAdmin;
+    if (selectedFolder === 'spam') return !!room.isSpamByAdmin && !room.isDeletedByAdmin;
+    if (selectedFolder === 'important') return !!room.isImportByAdmin && !room.isDeletedByAdmin;
+    if (selectedFolder === 'bin') return !!room.isDeletedByAdmin;
+    return true;
+  });
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -213,7 +177,7 @@ const InboxPage: React.FC = () => {
               {/* Email List */}
               <div style={{ flex: 1, overflowY: 'auto' }}>
                 <List
-                  dataSource={rooms}
+                  dataSource={filteredRooms}
                   renderItem={(item) => (
                     <List.Item 
                       style={{ 
@@ -230,10 +194,14 @@ const InboxPage: React.FC = () => {
                           <Checkbox style={{ marginRight: 16 }} />
                         </div>
                         <div style={{ marginRight: 16, cursor: 'pointer' }}>
-                          <StarOutlined style={{ color: '#d9d9d9', fontSize: 18 }} />
+                          {item.isStarredByAdmin ? (
+                            <StarFilled style={{ color: '#fadb14', fontSize: 18 }} />
+                          ) : (
+                            <StarOutlined style={{ color: '#d9d9d9', fontSize: 18 }} />
+                          )}
                         </div>
-                        <div style={{ width: 140, marginRight: 24, display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <Badge dot={item.adminUnreadCount > 0}>
+                        <div style={{ width: 160, marginRight: 24, display: 'flex', alignItems: 'center', gap: 16 }}>
+                          <Badge count={item.adminUnreadCount} overflowCount={99}>
                             <Avatar src={`https://api.dicebear.com/7.x/miniavs/svg?seed=${item.userId}`} />
                           </Badge>
                           <Text style={{ fontWeight: item.adminUnreadCount > 0 ? 700 : 400, fontSize: 14 }}>{item.userName}</Text>
@@ -273,13 +241,52 @@ const InboxPage: React.FC = () => {
                   <Text style={{ fontWeight: 700, fontSize: 18 }}>{selectedRoom?.userName}</Text>
                 </div>
                 <Space size={12}>
-                  <Button type="text" icon={<PrinterOutlined style={{ fontSize: 18 }} />} style={{ background: '#f5f6f8', borderRadius: 8 }} />
-                  <Button 
-                    type="text" 
-                    icon={<StarOutlined style={{ fontSize: 18 }} />} 
-                    style={{ background: '#f5f6f8', borderRadius: 8 }} 
-                  />
-                  <Button type="text" icon={<DeleteOutlined style={{ fontSize: 18 }} />} style={{ background: '#f5f6f8', borderRadius: 8 }} />
+                  <Tooltip title="Mark as spam">
+                    <Button 
+                      type="text" 
+                      icon={<InfoCircleOutlined style={{ fontSize: 18, color: selectedRoom?.isSpamByAdmin ? '#faad14' : 'inherit' }} />} 
+                      style={{ background: '#f5f6f8', borderRadius: 8 }} 
+                      onClick={() => {
+                        if (selectedRoomId) {
+                          chatService.updateRoomStatus(selectedRoomId, { isSpamByAdmin: !selectedRoom?.isSpamByAdmin });
+                          if (!selectedRoom?.isSpamByAdmin) {
+                            setSelectedRoomId(null); // Quay lại inbox sau khi đánh dấu spam
+                          }
+                        }
+                      }}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Mark as important">
+                    <Button 
+                      type="text" 
+                      icon={<TagOutlined style={{ fontSize: 18, color: selectedRoom?.isImportByAdmin ? '#fadb14' : 'inherit' }} />} 
+                      style={{ background: '#f5f6f8', borderRadius: 8 }} 
+                      onClick={() => selectedRoomId && chatService.updateRoomStatus(selectedRoomId, { isImportByAdmin: !selectedRoom?.isImportByAdmin })}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Star">
+                    <Button 
+                      type="text" 
+                      icon={selectedRoom?.isStarredByAdmin ? <StarFilled style={{ fontSize: 18, color: '#fadb14' }} /> : <StarOutlined style={{ fontSize: 18 }} />} 
+                      style={{ background: '#f5f6f8', borderRadius: 8 }} 
+                      onClick={() => selectedRoomId && chatService.updateRoomStatus(selectedRoomId, { isStarredByAdmin: !selectedRoom?.isStarredByAdmin })}
+                    />
+                  </Tooltip>
+                  <Tooltip title="Delete">
+                    <Button 
+                      type="text" 
+                      icon={<DeleteOutlined style={{ fontSize: 18, color: selectedRoom?.isDeletedByAdmin ? '#ff4d4f' : 'inherit' }} />} 
+                      style={{ background: '#f5f6f8', borderRadius: 8 }} 
+                      onClick={() => {
+                        if (selectedRoomId) {
+                          chatService.updateRoomStatus(selectedRoomId, { isDeletedByAdmin: !selectedRoom?.isDeletedByAdmin });
+                          if (!selectedRoom?.isDeletedByAdmin) {
+                            setSelectedRoomId(null); // Quay lại inbox sau khi xóa
+                          }
+                        }
+                      }}
+                    />
+                  </Tooltip>
                 </Space>
               </div>
 
@@ -330,7 +337,7 @@ const InboxPage: React.FC = () => {
                   <AudioOutlined style={{ fontSize: 20, color: '#8c8c8c', cursor: 'pointer' }} />
                   <Input 
                     placeholder="Write message" 
-                    bordered={false} 
+                    variant="borderless" 
                     style={{ flex: 1, background: 'transparent' }}
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}

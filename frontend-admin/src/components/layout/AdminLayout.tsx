@@ -116,7 +116,7 @@ const AdminLayout: React.FC = () => {
             <Badge count={6} size="small">
               <BellOutlined style={{ fontSize: 20, cursor: 'pointer', color: '#1890ff' }} />
             </Badge>
-            <Select defaultValue="en" bordered={false} style={{ width: 100 }}>
+            <Select defaultValue="en" variant="borderless" style={{ width: 100 }}>
               <Select.Option value="en">
                  🇬🇧 English
               </Select.Option>

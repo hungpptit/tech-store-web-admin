@@ -7,7 +7,8 @@ import {
   updateDoc, 
   doc, 
   serverTimestamp,
-  increment
+  increment,
+  getDoc
 } from "firebase/firestore";
 import { db } from "./firebase/config";
 import axios from "axios";
@@ -21,6 +22,10 @@ export interface ChatRoom {
   updatedAt: any;
   userUnreadCount: number;
   adminUnreadCount: number;
+  isStarredByAdmin?: boolean;
+  isSpamByAdmin?: boolean;
+  isDeletedByAdmin?: boolean;
+  isImportByAdmin?: boolean;
 }
 
 export interface ChatMessage {
@@ -33,16 +38,45 @@ export interface ChatMessage {
   createdAt: any;
 }
 
+const userNameCache: Record<string, string> = {};
+
 export const chatService = {
   // Lắng nghe danh sách phòng chat
   getRooms: (callback: (rooms: ChatRoom[]) => void) => {
     const q = query(collection(db, "rooms"), orderBy("updatedAt", "desc"));
+    
     return onSnapshot(q, (snapshot) => {
-      const rooms = snapshot.docs.map((doc) => ({
+      const roomList = snapshot.docs.map((doc) => ({
         userId: doc.id,
         ...doc.data(),
       })) as ChatRoom[];
-      callback(rooms);
+
+      // Bước 1: Trả về danh sách ngay lập tức với tên hiện có (hoặc từ cache)
+      const getDisplayRooms = () => roomList.map(room => ({
+        ...room,
+        userName: userNameCache[room.userId] || room.userName
+      }));
+
+      callback(getDisplayRooms());
+
+      // Bước 2: Tìm và fetch những tên còn thiếu hoặc cần cập nhật
+      roomList.forEach(async (room) => {
+        if (!userNameCache[room.userId]) {
+          try {
+            const userDoc = await getDoc(doc(db, "users", room.userId));
+            if (userDoc.exists()) {
+              const fullName = userDoc.data().fullName;
+              if (fullName) {
+                userNameCache[room.userId] = fullName;
+                // Khi có tên mới, cập nhật lại UI
+                callback(getDisplayRooms());
+              }
+            }
+          } catch (error) {
+            console.error(`Lỗi khi lấy tên cho user ${room.userId}:`, error);
+          }
+        }
+      });
     });
   },
 
@@ -113,6 +147,15 @@ export const chatService = {
       });
     } catch (error) {
       console.error("Lỗi khi cập nhật trạng thái đã đọc:", error);
+    }
+  },
+
+  // Cập nhật trạng thái phòng chat (Starred, Important, Deleted, Spam)
+  updateRoomStatus: async (userId: string, data: Partial<ChatRoom>) => {
+    try {
+      await updateDoc(doc(db, "rooms", userId), data);
+    } catch (error) {
+      console.error("Lỗi khi cập nhật trạng thái phòng:", error);
     }
   }
 };
