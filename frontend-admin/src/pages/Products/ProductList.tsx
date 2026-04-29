@@ -71,7 +71,7 @@ const ProductList: React.FC = () => {
       title: 'Price',
       dataIndex: 'finalPrice',
       key: 'finalPrice',
-      render: (price: number) => `${price.toLocaleString()} ₫`,
+      render: (price: number) => `$${price.toLocaleString()}`,
     },
     {
       title: 'Stock',
