@@ -34,7 +34,7 @@ Dự án được thực hiện bởi:
 
 ## 📸 Hình Ảnh Minh Họa (Screenshots)
 
-> **Lưu ý:** Để dự án chuyên nghiệp hơn, bạn hãy chụp ảnh màn hình các trang quan trọng và thay thế các link ảnh dưới đây.
+
 
 | Dashboard Thống Kê | Quản Lý Sản Phẩm |
 |:---:|:---:|
