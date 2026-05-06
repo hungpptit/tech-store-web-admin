@@ -86,5 +86,27 @@ export const stockService = {
         .filter(h => h.productId === productId);
       callback(history);
     });
+  },
+
+  // Lấy danh sách category qua Backend
+  getCategories: async () => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/categories`);
+      return response.data;
+    } catch (error) {
+      console.error("Lỗi khi lấy danh sách category:", error);
+      throw error;
+    }
+  },
+
+  // Thêm sản phẩm mới qua Backend
+  createProduct: async (productData: any) => {
+    try {
+      const response = await axios.post(`${API_BASE_URL}/products`, productData);
+      return response.data;
+    } catch (error) {
+      console.error("Lỗi khi thêm sản phẩm mới:", error);
+      throw error;
+    }
   }
 };

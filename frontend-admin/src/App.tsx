@@ -8,6 +8,7 @@ import ProductList from './pages/Products/ProductList';
 import InboxPage from './pages/Inbox/InboxPage';
 import LoginPage from './pages/Login/LoginPage';
 import ProductStockPage from './pages/Stock/ProductStockPage';
+import CampaignsPage from './pages/Campaigns/CampaignsPage';
 import { authService } from './services/authService';
 
 const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -72,6 +73,7 @@ const App: React.FC = () => {
             <Route path="orders" element={<OrderLists />} />
             <Route path="inbox" element={<InboxPage />} />
             <Route path="stock" element={<ProductStockPage />} />
+            <Route path="notifications" element={<CampaignsPage />} />
             <Route path="*" element={<div>Page not found</div>} />
           </Route>
         </Routes>

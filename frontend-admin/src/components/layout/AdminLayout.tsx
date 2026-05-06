@@ -13,7 +13,8 @@ import {
   BellOutlined,
   SearchOutlined,
   MenuFoldOutlined,
-  MenuUnfoldOutlined
+  MenuUnfoldOutlined,
+  SoundOutlined
 } from '@ant-design/icons';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { authService } from '../../services/authService';
@@ -50,6 +51,7 @@ const AdminLayout: React.FC = () => {
     { key: '/inbox', icon: <InboxOutlined />, label: 'Inbox' },
     { key: '/orders', icon: <UnorderedListOutlined />, label: 'Order Lists' },
     { key: '/stock', icon: <StockOutlined />, label: 'Product Stock' },
+    { key: '/notifications', icon: <SoundOutlined />, label: 'Campaigns' },
     { type: 'divider' as const },
     { type: 'group' as const, label: 'PAGES' },
     { key: '/team', icon: <TeamOutlined />, label: 'Team' },

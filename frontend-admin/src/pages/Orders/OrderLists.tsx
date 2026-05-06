@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Typography, Table, Tag, Space, Button, DatePicker, Popover, Checkbox } from 'antd';
+import { Typography, Table, Tag, Space, Button, DatePicker, Popover, Checkbox, Select, message } from 'antd';
 import { FilterOutlined, ReloadOutlined, DownOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import axios from 'axios';
@@ -51,21 +51,33 @@ const OrderLists: React.FC = () => {
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<Dayjs | null>(null);
 
-  useEffect(() => {
-    const fetchOrders = async () => {
-      try {
-        setLoading(true);
-        const response = await axios.get('http://localhost:5000/api/orders');
-        setOrders(response.data.map((p: any) => ({ ...p, key: p.orderId })));
-      } catch (error) {
-        console.error("Error fetching orders: ", error);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+      const response = await axios.get('http://localhost:5000/api/orders');
+      setOrders(response.data.map((p: any) => ({ ...p, key: p.orderId })));
+    } catch (error) {
+      console.error("Error fetching orders: ", error);
+      message.error('Failed to fetch orders');
+    } finally {
+      setLoading(false);
+    }
+  };
 
+  useEffect(() => {
     fetchOrders();
   }, []);
+
+  const handleStatusChange = async (orderId: string, newStatus: string) => {
+    try {
+      await axios.put(`http://localhost:5000/api/orders/${orderId}/status`, { status: newStatus });
+      message.success(`Status updated and notification sent for order ${orderId}`);
+      fetchOrders(); // Refresh list
+    } catch (error) {
+      console.error("Error updating status: ", error);
+      message.error('Failed to update status');
+    }
+  };
 
   const columns: ColumnsType<OrderTypeContent> = [
     {
@@ -100,7 +112,7 @@ const OrderLists: React.FC = () => {
       title: 'STATUS',
       key: 'status',
       dataIndex: 'status',
-      render: (status: string) => {
+      render: (status: string, record: OrderTypeContent) => {
         let color = '#F3F4F6';
         let textColor = '#6B7280';
         
@@ -123,9 +135,26 @@ const OrderLists: React.FC = () => {
              break;
         }
         return (
-          <Tag style={{ background: color, color: textColor, border: 'none', borderRadius: 12, padding: '4px 12px', fontWeight: 500 }}>
-            {status}
-          </Tag>
+          <Select
+            value={status}
+            onChange={(value) => handleStatusChange(record.orderId, value)}
+            bordered={false}
+            style={{ 
+              background: color, 
+              color: textColor, 
+              borderRadius: 12, 
+              minWidth: 120,
+              textAlign: 'center',
+              fontWeight: 500
+            }}
+            dropdownStyle={{ borderRadius: 8 }}
+          >
+            {ORDER_STATUSES.map(s => (
+              <Select.Option key={s} value={s}>
+                {s}
+              </Select.Option>
+            ))}
+          </Select>
         );
       },
     },

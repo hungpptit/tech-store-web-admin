@@ -39,6 +39,48 @@ export const getProducts = async (req: Request, res: Response) => {
   }
 };
 
+// POST /api/products
+export const createProduct = async (req: Request, res: Response) => {
+  try {
+    const data = req.body;
+    
+    // 1. Xác định ID tài liệu (Document ID)
+    // Nếu người dùng cung cấp productId, dùng nó làm Document ID
+    // Nếu không, tạo một ID tự động từ Firebase
+    const productRef = data.productId 
+      ? db.collection('products').doc(data.productId)
+      : db.collection('products').doc();
+    
+    const finalId = productRef.id;
+
+    // Kiểm tra xem ID đã tồn tại chưa (nếu người dùng tự nhập)
+    if (data.productId) {
+      const existing = await productRef.get();
+      if (existing.exists) {
+        return res.status(400).json({ error: 'Product ID (Document ID) đã tồn tại' });
+      }
+    }
+
+    // 2. Đồng bộ productId trong field với Document ID
+    const productData = {
+      ...data,
+      productId: finalId,
+      rating: data.rating || 0,
+      reviewCount: data.reviewCount || 0,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    // 3. Lưu vào Firestore bằng set() để chỉ định ID
+    await productRef.set(productData);
+
+    res.status(201).json({ message: 'Product created successfully', id: finalId });
+  } catch (err) {
+    console.error('Error creating product:', err);
+    res.status(500).json({ error: 'Failed to create product' });
+  }
+};
+
 // PUT /api/products/:id/stock
 export const updateProductStock = async (req: Request, res: Response) => {
   const { id } = req.params;
@@ -103,5 +145,33 @@ export const getStockHistory = async (req: Request, res: Response) => {
   } catch (err) {
     console.error('Error fetching stock history:', err);
     res.status(500).json({ error: 'Failed to fetch stock history' });
+  }
+};
+
+// PUT /api/products/:id
+export const updateProduct = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const updates = req.body;
+
+  try {
+    const productRef = db.collection('products').doc(id);
+    const productDoc = await productRef.get();
+
+    if (!productDoc.exists) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    // Đảm bảo không ghi đè id vào document data nếu không cần thiết
+    const { key, id: _, categoryName, ...dataToUpdate } = updates;
+
+    await productRef.update({
+      ...dataToUpdate,
+      updatedAt: new Date()
+    });
+
+    res.json({ message: 'Product updated successfully', id });
+  } catch (err) {
+    console.error('Error updating product:', err);
+    res.status(500).json({ error: 'Failed to update product' });
   }
 };

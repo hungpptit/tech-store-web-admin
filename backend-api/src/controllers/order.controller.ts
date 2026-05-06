@@ -63,3 +63,67 @@ export const getOrders = async (req: Request, res: Response) => {
     res.status(500).json({ error: 'Internal Server Error' });
   }
 };
+
+// PUT /api/orders/:id/status
+export const updateOrderStatus = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  try {
+    const orderRef = db.collection('orders').doc(id);
+    const orderDoc = await orderRef.get();
+
+    if (!orderDoc.exists) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    const orderData = orderDoc.data();
+    const userId = orderData?.userId;
+
+    // 1. Cập nhật trạng thái đơn hàng
+    await orderRef.update({
+      status,
+      updatedAt: new Date()
+    });
+
+    // 2. Tự động tạo thông báo cho User
+    if (userId) {
+      let title = 'Cập nhật đơn hàng';
+      let content = `Đơn hàng ${id} của bạn đã chuyển sang trạng thái: ${status}`;
+
+      // Tùy chỉnh nội dung theo trạng thái
+      switch (status) {
+        case 'Packing':
+          content = `Đơn hàng ${id} của bạn đang được đóng gói.`;
+          break;
+        case 'In Transit':
+          title = 'Đơn hàng đang giao';
+          content = `Đơn hàng ${id} đang trên đường giao đến bạn.`;
+          break;
+        case 'Delivered':
+          title = 'Giao hàng thành công';
+          content = `Đơn hàng ${id} đã được giao thành công.`;
+          break;
+        case 'Completed':
+          title = 'Đơn hàng hoàn thành';
+          content = `Cảm ơn bạn đã mua sắm! Đơn hàng ${id} đã hoàn thành.`;
+          break;
+      }
+
+      await db.collection('notifications').add({
+        userId,
+        orderId: id,
+        title,
+        content,
+        type: 'Order',
+        isRead: false,
+        createdAt: new Date()
+      });
+    }
+
+    res.json({ message: 'Order status updated and notification sent', id, status });
+  } catch (error) {
+    console.error('Error updating order status:', error);
+    res.status(500).json({ error: 'Failed to update order status' });
+  }
+};

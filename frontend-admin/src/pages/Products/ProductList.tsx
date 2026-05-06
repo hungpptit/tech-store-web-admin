@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Table, Button, Tag, Image, Space } from 'antd';
+import { Table, Button, Tag, Image, Space, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import axios from 'axios';
+import EditProductModal from './components/EditProductModal';
 
 interface ProductType {
   key: string;
@@ -27,21 +28,50 @@ interface ProductType {
 const ProductList: React.FC = () => {
   const [products, setProducts] = useState<ProductType[]>([]);
   const [loading, setLoading] = useState(false);
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<ProductType | null>(null);
+  const [saveLoading, setSaveLoading] = useState(false);
+
+  const fetchProducts = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.get('http://localhost:5000/api/products');
+      setProducts(response.data.map((p: any) => ({ ...p, key: p.id || p.productId })));
+    } catch (err) {
+      message.error('Failed to fetch products');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchProducts = async () => {
-      setLoading(true);
-      try {
-        const response = await axios.get('http://localhost:5000/api/products');
-        setProducts(response.data.map((p: any) => ({ ...p, key: p.id })));
-      } catch (err) {
-        // handle error
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchProducts();
   }, []);
+
+  const handleEdit = (record: ProductType) => {
+    setEditingProduct(record);
+    setIsEditModalVisible(true);
+  };
+
+  const handleSave = async (values: any) => {
+    setSaveLoading(true);
+    try {
+      // Call real API
+      await axios.put(`http://localhost:5000/api/products/${values.id}`, values);
+      
+      message.success('Product updated successfully');
+      setIsEditModalVisible(false);
+      setEditingProduct(null);
+      
+      // Refresh list from server
+      fetchProducts();
+    } catch (err) {
+      console.error('Error updating product:', err);
+      message.error('Failed to update product');
+    } finally {
+      setSaveLoading(false);
+    }
+  };
 
   const columns: ColumnsType<ProductType> = [
     {
@@ -97,7 +127,7 @@ const ProductList: React.FC = () => {
       key: 'actions',
       render: (_, record) => (
         <Space>
-          <Button type="link">Edit</Button>
+          <Button type="link" onClick={() => handleEdit(record)}>Edit</Button>
           <Button type="link" danger>Delete</Button>
         </Space>
       ),
@@ -117,11 +147,19 @@ const ProductList: React.FC = () => {
           dataSource={products}
           loading={loading}
           bordered
-          rowKey="id"
+          rowKey="key"
           pagination={{ pageSize: 10 }}
-          style={{ background: '#fff', borderRadius: 8 }}
+          style={{ background: '#fff', borderRadius: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
         />
       )}
+
+      <EditProductModal
+        visible={isEditModalVisible}
+        product={editingProduct}
+        onCancel={() => setIsEditModalVisible(false)}
+        onSave={handleSave}
+        loading={saveLoading}
+      />
     </div>
   );
 };

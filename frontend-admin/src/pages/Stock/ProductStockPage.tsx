@@ -34,6 +34,7 @@ import {
   EditOutlined
 } from '@ant-design/icons';
 import { stockService, StockProduct, StockHistory } from '../../services/stockService';
+import AddProductModal from './components/AddProductModal';
 import dayjs from 'dayjs';
 
 const { Title, Text } = Typography;
@@ -49,6 +50,7 @@ const ProductStockPage: React.FC = () => {
   const [selectedProduct, setSelectedProduct] = useState<StockProduct | null>(null);
   const [history, setHistory] = useState<StockHistory[]>([]);
   const [editVisible, setEditVisible] = useState(false);
+  const [addProductVisible, setAddProductVisible] = useState(false);
   const [form] = Form.useForm();
 
   useEffect(() => {
@@ -231,8 +233,14 @@ const ProductStockPage: React.FC = () => {
           <Title level={2} style={{ margin: 0 }}>Product Stock</Title>
           <Text type="secondary">Manage inventory levels and stock movements</Text>
         </div>
-        <Button type="primary" icon={<PlusOutlined />} size="large" style={{ borderRadius: 8, height: 45 }}>
-          Add Stock Entry
+        <Button 
+          type="primary" 
+          icon={<PlusOutlined />} 
+          size="large" 
+          style={{ borderRadius: 8, height: 45 }}
+          onClick={() => setAddProductVisible(true)}
+        >
+          Add New Product
         </Button>
       </div>
 
@@ -397,6 +405,14 @@ const ProductStockPage: React.FC = () => {
           </Row>
         </Form>
       </Modal>
+
+      <AddProductModal 
+        visible={addProductVisible}
+        onCancel={() => setAddProductVisible(false)}
+        onSuccess={() => {
+          setAddProductVisible(false);
+        }}
+      />
 
       <style dangerouslySetInnerHTML={{ __html: `
         .stock-table .ant-table-thead > tr > th {
