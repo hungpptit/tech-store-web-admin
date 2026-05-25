@@ -1,0 +1,18 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const order_controller_1 = require("../controllers/order.controller");
+const dashboard_controller_1 = require("../controllers/dashboard.controller");
+const product_controller_1 = require("../controllers/product.controller");
+const category_controller_1 = require("../controllers/category.controller");
+const router = (0, express_1.Router)();
+router.get('/orders', order_controller_1.getOrders);
+router.put('/orders/:id/status', order_controller_1.updateOrderStatus);
+router.get('/dashboard', dashboard_controller_1.getDashboardStats);
+router.get('/products', product_controller_1.getProducts);
+router.post('/products', product_controller_1.createProduct);
+router.put('/products/:id/stock', product_controller_1.updateProductStock);
+router.put('/products/:id', product_controller_1.updateProduct);
+router.get('/products/:id/stock-history', product_controller_1.getStockHistory);
+router.get('/categories', category_controller_1.getCategories);
+exports.default = router;
