@@ -96,6 +96,9 @@ export const updateOrderStatus = async (req: Request, res: Response) => {
         case 'Packing':
           content = `Đơn hàng ${id} của bạn đang được đóng gói.`;
           break;
+        case 'Picked':
+          content = `Đơn hàng ${id} của bạn đã được giao cho đơn vị vận chuyển.`;
+          break;
         case 'In Transit':
           title = 'Đơn hàng đang giao';
           content = `Đơn hàng ${id} đang trên đường giao đến bạn.`;
